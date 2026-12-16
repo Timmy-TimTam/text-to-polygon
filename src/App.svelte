@@ -16,11 +16,11 @@
   import Slider from "./lib/Slider.svelte";
   import NumberInput from "./lib/NumberInput.svelte";
 
-  let inputText: string = $state("five");
+  let inputText: string = $state(" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~");
   let fileList: FileList = $state(new DataTransfer().files);
   let fontFile: File | undefined = $derived(fileList[0]);
 
-  let fontSettings: FontSettings = $state({ font_size: 5.0 });
+  let fontSettings: FontSettings = $state({ font_size: 1.0 });
 
   type UnionToIntersection<U> = (
     U extends any ? (arg: U) => void : never
@@ -64,20 +64,36 @@
 
   $effect(() => {
     fontLoaded;
-    let latexOutput = to_desmos_expr(inputText, fontSettings, samplingMethod);
-    if (latexOutput === undefined) return;
-    let { latex, advance } = latexOutput;
-    calc.setExpression({ id: "points", latex: "P=" + latex });
+    let polygonList: string[] = [];
+    let advanceList: string[] = [];
+    let countList: string[] = [];
+    for (let i = 0; i < inputText.length; i++) {
+      let latexOutput = to_desmos_expr(
+        inputText[i]!,
+        fontSettings,
+        samplingMethod,
+      );
+      let charCode = inputText.charCodeAt(i);
+      if (latexOutput === undefined) return;
+      let { latex, advance } = latexOutput;
+      polygonList.push(`c=${charCode}:${latex}`);
+      advanceList.push(`c=${charCode}:${advance.x}`);
+      countList.push(`p_{ts}\\left(${charCode}\\right).\\operatorname{count}`);
+    }
+    polygonList.push('\\left(\\left[0\\infty\\right],\\left[0\\infty\\right]\\right)');
+    advanceList.push('0');
+    console.log(polygonList[0]);
+    calc.setExpression({
+      id: "points",
+      latex: `p_{ts}\\left(c\\right)=\\left\\{${polygonList.join()}\\right\\}`,
+    });
     calc.setExpression({
       id: "advance",
-      latex: numberToLatex`P_a=1\\cdot  \\left(${advance.x},${advance.y}\\right)`,
+      latex: `a_{dvance}\\left(c\\right)=\\left\\{${advanceList.join()}\\right\\}`,
     });
-  });
-
-  $effect(() => {
     calc.setExpression({
-      id: "font-size",
-      latex: numberToLatex`P_s=1\\cdot${fontSettings.font_size}`,
+      id: "count", 
+      latex: `c_{nt}=${countList.join("+")}`
     });
   });
 
